@@ -2,52 +2,59 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Real-Time Notifications</title>
+    <title>Real-Time Chat</title>
     <script src="https://cdn.jsdelivr.net/npm/sockjs-client/dist/sockjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
 </head>
 <body>
-<h1>Real-Time Notifications</h1>
+
+<h2>WebSocket Messaging</h2>
+
 <div id="notifications"></div>
-<input type="text" id="message" placeholder="Enter your message">
-<button onclick="sendMessage()">Send</button>
+
+<br>
+<input id="publicMsg" placeholder="Enter public message">
+<button onclick="sendPublic()">Send Public</button>
+
+<br><br>
+<input id="sessionId" placeholder="Enter target sessionId">
+<button onclick="sendPrivate()">Send Private</button>
 
 <script>
     let stompClient = null;
 
     function connect() {
-    const socket = new SockJS('http://localhost:8282/ws');
-    stompClient = Stomp.over(socket);
+        const socket = new SockJS("http://localhost:8282/ws-sockjs");
+        stompClient = Stomp.over(socket);
 
-    stompClient.connect({}, function (frame) {
-        console.log('Connected: ' + frame);  // Log the successful connection
-        stompClient.subscribe('/topic/notifications', function (message) {
-            showNotification(message.body);  // Handle incoming messages
+        stompClient.connect({}, function () {
+            stompClient.subscribe('/topic/notifications', m => {
+                show("PUBLIC: " + m.body);
+            });
+
+            stompClient.subscribe('/user/queue/private', m => {
+                show("PRIVATE: " + m.body);
+            });
         });
-    }, function (error) {
-        console.error('WebSocket connection error: ' + error);
-    });
-}
-
-
-  function sendMessage() {
-    const message = document.getElementById('message').value;
-    if (stompClient && stompClient.connected) {
-        stompClient.send('/app/sendMessage', {}, message);
-        console.log('Message sent:', message);
-    } else {
-        console.error('WebSocket connection is not established.');
     }
-}
 
-    function showNotification(message) {
-        const notifications = document.getElementById('notifications');
-        const notification = document.createElement('p');
-        notification.textContent = message;
-        notifications.appendChild(notification);
+    function sendPublic() {
+        const msg = document.getElementById("publicMsg").value;
+        stompClient.send("/app/sendMessage", {}, msg);
+    }
+
+    function sendPrivate() {
+        const sessionId = document.getElementById("sessionId").value;
+        stompClient.send("/app/sendPrivate", {}, sessionId);
+    }
+
+    function show(msg) {
+        const div = document.getElementById("notifications");
+        div.innerHTML += "<p>" + msg + "</p>";
     }
 
     connect();
 </script>
+
 </body>
 </html>
